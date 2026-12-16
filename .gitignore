@@ -30,3 +30,6 @@ outputs/*
 .vscode/
 .idea/
 .DS_Store
+
+# Personal run files (copy astroidentify.example.toml)
+my-image.toml
