@@ -1,5 +1,7 @@
 # AstroIdentify
 
+[![CI](https://github.com/Adrit-3001/AstroIdentify/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Adrit-3001/AstroIdentify/actions/workflows/ci.yml)
+
 Give it an astronomy photo. It works out **where in the sky the photo points**, finds the
 catalogued objects in it (nebulae, galaxies, clusters, stars), marks them on the image and
 says how well the image supports each identification.
