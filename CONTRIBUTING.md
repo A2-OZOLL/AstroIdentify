@@ -26,8 +26,8 @@ Python 3.11+ is required. Plate solving needs [Astrometry.net](https://astrometr
 
 - Keep the change focused: one issue per pull request.
 - Add or update tests for what you changed (`tests/`).
-- Update the README if behaviour or options change.
-- **Tests must work offline.** Do not make normal tests call Gaia, SIMBAD or any network. Live tests are opt-in via environment variables (see the Development section of the README).
+- Update the docs (`docs/REFERENCE.md`, and the README if the basics change) if behaviour or options change.
+- **Tests must work offline.** Do not make normal tests call Gaia, SIMBAD or any network. Live tests are opt-in via environment variables (see the Development section of `docs/REFERENCE.md`).
 
 Before you push, run:
 
