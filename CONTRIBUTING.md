@@ -45,6 +45,8 @@ Both must pass.
 - **Link the issue** in the description so it closes automatically when merged: `Closes #123`
 - If the change affects results on a real image, mention which image/field you tried.
 
+All pull requests must pass the GitHub Actions CI checks before merging.
+
 A maintainer will review it. Small follow-up changes are normal.
 
 ## Project rules (important)
