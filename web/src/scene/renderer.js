@@ -9,6 +9,7 @@ import { createComet } from './comet.js';
 import { createView } from './composition.js';
 import { createDeepSky } from './deepsky.js';
 import { createQuad } from './gl.js';
+import { createPassage } from './passage.js';
 import { createStarfield } from './starfield.js';
 
 /**
@@ -32,6 +33,8 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
   const starfield = createStarfield(gl, config, quality);
   const deepSky = createDeepSky(gl, config, quad, quality);
   const comet = introEnabled ? createComet(gl, config, quad) : null;
+  const passage = introEnabled ? createPassage(gl, quad) : null;
+  const passageIndex = config.objects.findIndex(({ id }) => id === config.cometIntro.passage.image);
   let view = null;
   let intro = null;
   let anchor = null; // measured wordmark (comet start and loop box), view fractions
@@ -77,6 +80,7 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
    * @param {number} look.brightness       overall star brightness
    * @param {number} [look.starReveal]     0..1, brightest stars first
    * @param {number} [look.deepSky]        0..1 galaxy / nebula visibility
+   * @param {number} [look.passage]        0..1 light from the intervening gas
    * @param {{g: number, visibility: number, ignition: number, glow: number}} [look.comet]
    */
   function render(cam, look) {
@@ -90,6 +94,11 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
 
     const rotation = intro ? intro.rotationAt(cam.turn) : IDENTITY;
     const rotationPrev = intro ? intro.rotationAt(cam.turnPrev) : IDENTITY;
+
+    if (passage && look.passage > 0) {
+      const progress = 1 + cam.approach / look.approachDistance;
+      passage.draw(view, rotation, deepSky.texture(passageIndex), progress, look.passage);
+    }
 
     const deepSkyLevel = look.brightness * (look.deepSky ?? 1);
     deepSky.draw(view, cam, look.approachDistance, deepSkyLevel, rotation, look.scene);
@@ -125,6 +134,7 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
 
   return {
     gl,
+    passageIndex,
     loadTexture: deepSky.loadTexture,
     resize,
     setIntroAnchor,

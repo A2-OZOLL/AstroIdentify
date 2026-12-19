@@ -53,12 +53,12 @@ export function createOrbit(config) {
     const entry = still ? 0 : 1 - ease(Math.min(1, time / config.arrivalSeconds));
     const transition = still ? 0 : ease(1 - Math.abs(progress * 2 - 1));
     return {
-      index, time, transition,
+      index, time, transition, flight,
       spin: spin - entry * .33 + transition * .32,
       tilt: tilt + (still ? 0 : .043 * Math.sin(time * .18)) - .2 * entry,
       roll: -.14 * entry - .22 * transition,
       wire: Math.max(grid, transition, entry * .34, flight),
-      zoom: (1 - .17 * entry) * (1 - .32 * transition),
+      zoom: (1 - .17 * entry) * (1 - .08 * transition),
     };
   }
 

@@ -45,7 +45,9 @@ export function createIntroTimeline(config, flight, { enabled }) {
       logoOpacity: () => 0,
       starReveal: () => 1,
       skyBrightness: (g) => flight.openingBrightnessAt(g),
+      passageVisibility: () => 0,
       deepSkyVisibility: () => 1,
+      gridVisibility: () => 0,
       turnProgress: () => 1,
       cometVisibility: () => 0,
       ignitionAt: () => 0,
@@ -62,7 +64,8 @@ export function createIntroTimeline(config, flight, { enabled }) {
   const igniteStart = detach + c.ignition.delaySeconds;
   const turnStart = departure + c.cameraFollow.delaySeconds;
   const emergeStart = turnStart + c.stars.emergeOffsetSeconds;
-  const deepSkyStart = turnStart + c.deepSky.fadeInOffsetSeconds;
+  const arrival = handoffAt + flight.phases.slowdownStart - c.passage.arrivalLeadSeconds;
+  const deepSkyVisibility = (g) => smootherstep(arrival, arrival + c.passage.arrivalFadeSeconds, g);
   const glowSigma = c.glow.durationSeconds / 2.3548; // FWHM -> standard deviation
 
   /** 0 = camera looking where it started; 1 = aligned with the flight heading. */
@@ -81,7 +84,9 @@ export function createIntroTimeline(config, flight, { enabled }) {
     /** 0 = no stars; rising, the brightest stars appear first, then the whole field. */
     starReveal,
     skyBrightness: (g) => c.stars.initialBrightness + (1 - c.stars.initialBrightness) * starReveal(g),
-    deepSkyVisibility: (g) => smootherstep(deepSkyStart, deepSkyStart + c.deepSky.fadeInSeconds, g),
+    passageVisibility: (g) => smootherstep(turnStart, handoffAt + .28, g) * (1 - deepSkyVisibility(g)),
+    deepSkyVisibility,
+    gridVisibility: (g) => 1 - smootherstep(.12, .68, flight.slowdownProgress(g - handoffAt)),
     turnProgress,
     cometVisibility: (g) => {
       const start = handoffAt + c.fadeOut.afterHandoffSeconds;

@@ -146,9 +146,11 @@ export function createIntroGeometry(config, view, anchor = defaultWordAnchor(vie
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
         const d = apply(toWorld, [sx * hx, sy * hy, 1]);
-        if (d[2] <= 0.05) continue;
-        tanRange.x = [Math.min(tanRange.x[0], d[0] / d[2]), Math.max(tanRange.x[1], d[0] / d[2])];
-        tanRange.y = [Math.min(tanRange.y[0], d[1] / d[2]), Math.max(tanRange.y[1], d[1] / d[2])];
+        // The field emerges mid-turn. Limit overscan for the dark opening
+        // angles, where an ultrawide corner can look parallel to the far plane.
+        const depth = Math.max(.62, d[2]);
+        tanRange.x = [Math.min(tanRange.x[0], d[0] / depth), Math.max(tanRange.x[1], d[0] / depth)];
+        tanRange.y = [Math.min(tanRange.y[0], d[1] / depth), Math.max(tanRange.y[1], d[1] / depth)];
       }
     }
   }

@@ -17,6 +17,7 @@ Open <http://127.0.0.1:8765/>. Use the project virtual environment for the uploa
 ## Explore the sky
 
 - Drag the object or focus the sky with Tab and use the arrow keys to rotate it.
+  Each object stays on view for nine seconds before the next transition. Pause motion stops the cycle.
   The arrow buttons switch between the Pinwheel Galaxy, Orion Nebula, and Hercules
   Cluster. With a gallery button focused, use Left and Right to change objects.
 - **Play intro** starts the comet flight. **Skip intro** or Escape returns to the gallery.

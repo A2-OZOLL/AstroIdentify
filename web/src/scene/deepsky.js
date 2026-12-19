@@ -41,43 +41,6 @@ in vec2 vScreen;
 out vec4 outColor;
 ${COMMON}
 
-// Screen-space line widths keep the orbit tracings fine on small displays.
-float line(float d, float width) {
-  return 1. - smoothstep(0., width, abs(d) * uRadius);
-}
-float gridLine(float coord) {
-  float d = abs(fract(coord + .5) - .5);
-  return 1. - smoothstep(0., clamp(fwidth(coord), .0001, .18), d);
-}
-vec3 instruments(vec2 p) {
-  float r = length(p);
-  // Two orbital paths inclined relative to the observed plane.
-  vec2 ring = transpose(uAngle) * p;
-  float orbit = length(ring * vec2(1., 1.57));
-  float outer = length(ring * vec2(1., 1.34));
-  float light = line(orbit - .965, 1.6) * .23;
-  light += line(outer - 1.14, 1.45) * .115;
-  float ticks = max(0., cos(120. * atan(ring.y * 1.57, ring.x)));
-  light += line(orbit - .965, 6.) * pow(ticks, 16.) * .23;
-  for (int i = 0; i < 3; i++) {
-    float a = float(i) * 2.094 + .92 + uTime * .042;
-    float d = length(ring - vec2(.965, .965 / 1.57) * vec2(cos(a), sin(a)));
-    light += line(d, 3.6) + .4 * exp(-d * uRadius * .18);
-  }
-  if (uWire > .001) {
-    // Ray through the front of a unit sphere. Rotating the normal gives
-    // meridians and parallels that remain attached as the camera orbits.
-    vec3 n = vec3(p, sqrt(max(0., 1. - r*r)));
-    n.yz = transpose(uTilt) * n.yz;
-    n.xz = transpose(uSpin) * n.xz;
-    float longitudes = gridLine(atan(n.z, n.x) * (24. / 3.14159265));
-    float latitudes = gridLine(asin(clamp(n.y,-1.,1.)) * 7.64);
-    float band = exp(-abs(p.x - 1.2 + uWire*2.4) * 7.);
-    light += uWire * (line(r - 1., 1.6) + max(longitudes,latitudes)
-           * (1. - smoothstep(.965, 1., r)) * (.33 + .62 * band));
-  }
-  return light * vec3(.64, .74, 1.);
-}
 void main() {
   vec2 axis = transpose(uAngle) * vScreen;
   // Intersect a perspective ray with the inclined equatorial plane.
@@ -104,12 +67,97 @@ void main() {
     col = tex * mask * (1. - smoothstep(.15, .9, r)) * .7;
     col += vec3(.84,.8,1.) * exp(-d*5.) * .54;
   }
-  col *= 1. - smoothstep(.0, 1., uWire);
-  col += instruments(vScreen);
+  col *= 1. - .72 * uWire;
   col += vec3(.047,.057,.125) * exp(-d*d*1.6) * (1. - smoothstep(1.,1.55,d));
   float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
   outColor = vec4(max(vec3(0.), col * uBrightness + (grain - .5) / 255.), 1.);
 }`;
+
+// Sample the curved surface more finely than the visible grid. Shared vertices
+// keep the wire continuous through the silhouette as the object rotates.
+const SEGMENTS = 112;
+const BANDS = 64;
+const MESH_VERTEX = /* glsl */ `#version 300 es
+precision highp float;
+${COMMON}
+${GLSL_TO_CLIP}
+out vec2 vGrid;
+out float vDepth;
+void main() {
+  const int stride = ${SEGMENTS + 1};
+  float u = float(gl_VertexID % stride) / float(${SEGMENTS});
+  float v = float(gl_VertexID / stride) / float(${BANDS});
+  float a = u * 6.2831853;
+  float r = sin(v * 3.14159265);
+  float z = -cos(v * 3.14159265);
+  vec3 pos;
+  if (uObject == 0) {
+    // A raised central bulge tapers into a thin disk with two sweeping arms.
+    float twist = a + 1.35 * r;
+    float arm = cos(2. * a + .35 * sin(3. * a));
+    float radius = r * (.94 + .085 * arm * r);
+    float thickness = .115 + .21 * exp(-8. * r*r);
+    pos = vec3(radius * vec2(cos(twist), sin(twist)),
+               z * thickness + .05 * r*r * sin(3. * a));
+    vGrid = vec2(u * 12., v * 14.);
+  } else if (uObject == 1) {
+    // Broad clouds fold around the brightest gas in the Orion image.
+    vec2 xy = vec2(r * cos(a), z);
+    float depth = -r * sin(a);
+    float gas = textureLod(uImage, texCoord(xy), 6.).r;
+    float lobe = 1. + .12 * sin(5. * z + depth) + .08 * cos(6. * xy.x - 3. * z);
+    pos = vec3(xy * lobe * (.74 + .32 * gas), .55 * depth - .38 * gas);
+    vGrid = vec2(u * 16., v * 11.);
+  } else {
+    // The cluster is a spheroid rotating about the same axis as its stars.
+    pos = .82 * vec3(r * cos(a), z, -r * sin(a));
+    pos.xz = uSpin * pos.xz;
+    vGrid = vec2(u * 16., v * 10.);
+  }
+  if (uObject != 2) pos.xy = uSpin * pos.xy;
+  pos.yz = uTilt * pos.yz;
+  pos.xy = uAngle * pos.xy;
+  vDepth = pos.z;
+  float w = 1. + perspective * pos.z;
+  gl_Position = toClip(uCenter + uRadius * pos.xy / w, uViewport) * w;
+}`;
+
+const MESH_FRAGMENT = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vGrid;
+in float vDepth;
+uniform float uBrightness, uWire, uPixelRatio;
+out vec4 outColor;
+void main() {
+  // Fade individual lines when the projection crowds them near folds and poles.
+  vec2 rate = max(fwidth(vGrid), vec2(.00001));
+  vec2 distancePx = abs(fract(vGrid + .5) - .5) / rate;
+  vec2 lines = (1. - smoothstep(vec2(.05), vec2(1.05 * uPixelRatio), distancePx))
+             * (1. - smoothstep(vec2(.095), vec2(.32), rate * uPixelRatio));
+  float nearSide = smoothstep(-.8, .8, -vDepth);
+  float light = gl_FrontFacing ? .44 + .52 * nearSide : .13;
+  vec3 tint = mix(vec3(.39,.54,.94), vec3(.8,.91,1.), nearSide);
+  outColor = vec4(tint * max(lines.x, lines.y) * light * uWire * uBrightness, 1.);
+}`;
+
+function createMesh(gl) {
+  const indices = new Uint16Array(SEGMENTS * BANDS * 6);
+  let offset = 0;
+  for (let row = 0; row < BANDS; row++) {
+    for (let col = 0; col < SEGMENTS; col++) {
+      const top = row * (SEGMENTS + 1) + col;
+      const bottom = top + SEGMENTS + 1;
+      indices.set([top, top + 1, bottom, bottom, top + 1, bottom + 1], offset);
+      offset += 6;
+    }
+  }
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { ...createProgram(gl, MESH_VERTEX, MESH_FRAGMENT, 'wireframe'), vao, count: indices.length };
+}
 
 const STAR_VERTEX = /* glsl */ `#version 300 es
 precision highp float;
@@ -169,6 +217,7 @@ const turn = (a) => [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)];
 
 export function createDeepSky(gl, config, quad, quality) {
   const disk = createProgram(gl, DISK_VERTEX, DISK_FRAGMENT, 'emission');
+  const mesh = createMesh(gl);
   const stars = createProgram(gl, STAR_VERTEX, STAR_FRAGMENT, 'volume');
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -201,7 +250,7 @@ export function createDeepSky(gl, config, quad, quality) {
     );
     const depth = 105;
     const [x, y] = view.lateralAt(view.toPx(view.layout.center), depth);
-    const z = cam.approach / distance * depth * 2.5;
+    const z = cam.approach / distance * depth * 8;
     const eye = apply(rotation, [
       x - view.slope[0] * z - cam.lateral[0],
       y - view.slope[1] * z - cam.lateral[1],
@@ -210,11 +259,10 @@ export function createDeepSky(gl, config, quad, quality) {
     if (eye[2] <= 0) return;
     const scale = depth / eye[2];
     const deg = Math.PI / 180;
-    // Both objects meet on the same grid pose at the midpoint of the transition.
-    const weight = 1 - scene.transition;
-    const angle = turn(spec.angle * deg * weight + scene.roll);
-    const tilt = turn((spec.tilt * deg + scene.tilt) * weight + .5 * scene.transition);
-    const spin = turn(scene.spin * weight);
+
+    const angle = turn(spec.angle * deg + scene.roll);
+    const tilt = turn(spec.tilt * deg + scene.tilt);
+    const spin = turn(scene.spin);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, textures.get(scene.index));
     function bind({ program, uniforms: u }) {
@@ -226,7 +274,7 @@ export function createDeepSky(gl, config, quad, quality) {
         view.center[0] + view.focal * eye[0] / eye[2],
         view.center[1] + view.focal * eye[1] / eye[2]);
       gl.uniform1f(u.uRadius, radius * scale * scene.zoom);
-      gl.uniform1f(u.uBrightness, brightness);
+      gl.uniform1f(u.uBrightness, brightness * (1 - scene.transition ** 6));
       gl.uniform1f(u.uWire, scene.wire);
       gl.uniformMatrix2fv(u.uAngle, false, angle);
       gl.uniformMatrix2fv(u.uTilt, false, tilt);
@@ -238,10 +286,21 @@ export function createDeepSky(gl, config, quad, quality) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
 
-    bind(stars);
-    gl.uniform1f(stars.uniforms.uPixelRatio, view.pixelRatio);
-    gl.drawArrays(gl.POINTS, 0, quality.particles);
+    if (scene.wire > .001) {
+      bind(mesh);
+      gl.uniform1f(mesh.uniforms.uPixelRatio, view.pixelRatio);
+      gl.uniform1f(mesh.uniforms.uRadius, radius * scale * scene.zoom * (1 + .32 * scene.flight + .07 * scene.transition));
+      gl.bindVertexArray(mesh.vao);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+    }
+
+    if (scene.wire < 1) {
+      bind(stars);
+      gl.uniform1f(stars.uniforms.uPixelRatio, view.pixelRatio);
+      gl.drawArrays(gl.POINTS, 0, quality.particles);
+    }
   }
 
-  return { loadTexture, draw };
+  return { loadTexture, draw, texture: (index) => textures.get(index) };
 }

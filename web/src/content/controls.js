@@ -17,9 +17,8 @@ export function setupControls(objects, select) {
     caption.querySelector('span').replaceChildren(id, ' · ', constellation);
   }
 
-  async function move(by) {
-    const index = (requested + by + objects.length) % objects.length;
-    requested = index;
+  // The flight can request Orion without changing the gallery selection.
+  async function loadImage(index) {
     if (!images[index]) {
       const image = new Image();
       image.src = 'assets/' + objects[index].id.toLowerCase() + '.webp';
@@ -28,12 +27,22 @@ export function setupControls(objects, select) {
     const image = images[index];
     try {
       await image.decode();
+      return image;
     } catch {
+      if (image === images[index]) images[index] = null;
+      return null;
+    }
+  }
+
+  async function move(by) {
+    const index = (requested + by + objects.length) % objects.length;
+    requested = index;
+    const image = await loadImage(index);
+    if (!image) {
       if (index === requested) {
         requested = Number(hero.dataset.object);
         caption.querySelector('span').textContent = 'Image unavailable';
       }
-      images[index] = null;
       return;
     }
     if (index !== requested) return;
@@ -59,7 +68,7 @@ export function setupControls(objects, select) {
     hero.querySelector('.poster').replaceWith(next);
     describe(index);
   }
-  return { describe, images, showPoster };
+  return { describe, images, showPoster, move, loadImage };
 }
 
 /** Quiet, slightly detuned chord. No audio context exists until the user opts in. */

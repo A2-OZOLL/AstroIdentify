@@ -117,7 +117,7 @@ body {
 }
 .hero[data-object]:not([data-object="0"]) .poster { transform: translate(-50%, -50%) rotate(-10deg) scale(.77); }
 .hero:not(.ready) #sky, .ready .poster { visibility: hidden; }
-.ready .poster { transition: visibility 0s .48s; }
+.sky-loading .poster { visibility: hidden; }
 .ready #sky { animation: sky-in .48s ease both; }
 @keyframes sky-in { from { opacity: 0; } }
 .quiet-zone {

@@ -47,9 +47,12 @@ async function start() {
   let pausedBeforeFlight = false;
   let reveal;
   let shown = 0;
+  let dwell = 0;
+  let dragging = false;
   const hud = params.has('hud') ? createHud() : null;
   const wordmark = introEnabled ? createWordmark(introMark) : null;
   const gallery = setupControls(config.objects, (index, image) => {
+    dwell = 0;
     if (!renderer) {
       gallery.showPoster(index);
       return;
@@ -64,6 +67,7 @@ async function start() {
     renderer = createRenderer(canvas, config, pickQuality(), { introEnabled });
     renderer.loadTexture(0, gallery.images[0]);
   } catch (error) {
+    document.documentElement.classList.remove('sky-loading');
     console.warn('[AstroIdentify] Using still imagery:', error);
     renderer = null;
     return;
@@ -103,6 +107,15 @@ async function start() {
     orbit.settle();
     hero.classList.add('is-opening', 'replayed');
     state.time = 0;
+    // Decode during the wordmark. A slow or unavailable texture must never stall
+    // the flight or suddenly pop into view halfway through the passage.
+    const dust = renderer.passageIndex;
+    if (dust >= 0) gallery.loadImage(dust).then((image) => {
+      if (image && renderer && (state.time < intro.moments.turnStart || frozenTime !== null)) {
+        renderer.loadTexture(dust, image);
+        requestFrame();
+      }
+    });
     reveal = createReveal(revealEls, quietZone, timeline, config);
     introMark.hidden = false;
     skip.hidden = false;
@@ -116,7 +129,7 @@ async function start() {
   function finishFlight() {
     if (!opening) return;
     opening = false;
-    state.time = Math.max(state.time, settledG);
+    if (!reveal.done) state.time = settledG;
     introMark.hidden = true;
     reveal.finish();
     for (const el of revealEls) el.inert = false;
@@ -136,7 +149,8 @@ async function start() {
     const g = state.time;
     const t = g - intro.handoffAt;
     const cam = camera.frameAt(t);
-    const grid = Math.min(1, Math.max(0, -cam.approach / timeline.approachDistance * 1.8));
+    // Keep the wire visible through the approach, then dissolve into the photograph.
+    const grid = opening ? intro.gridVisibility(g) : 0;
     const scene = orbit.frame(reduced || frozenTime !== null, grid);
     if (shown !== scene.index) {
       shown = scene.index;
@@ -147,6 +161,7 @@ async function start() {
       approachDistance: timeline.approachDistance,
       brightness: intro.skyBrightness(g),
       starReveal: intro.starReveal(g),
+      passage: opening ? intro.passageVisibility(g) : 0,
       deepSky: intro.deepSkyVisibility(g),
       comet: opening
         ? { g, visibility: intro.cometVisibility(g), ignition: intro.ignitionAt(g), glow: intro.glowAt(g) }
@@ -176,8 +191,17 @@ async function start() {
     state.time += dt;
     camera.stepSpring(dt);
     orbit.step(dt);
+    if (opening || dragging || orbit.moving) dwell = 0;
+    else dwell += dt;
+    if (dwell >= config.orbit.dwellSeconds) {
+      dwell = 0;
+      gallery.move(1);
+    }
     draw();
-    if (!state.frames) hero.classList.add('ready');
+    if (!state.frames) {
+      hero.classList.add('ready');
+      document.documentElement.classList.remove('sky-loading');
+    }
     state.frames++;
     if (!paused && frozenTime === null) requestFrame();
   }
@@ -214,6 +238,7 @@ async function start() {
     }[event.key];
     if (!movement) return;
     event.preventDefault();
+    dwell = 0;
     orbit.drag(...movement);
     requestFrame();
   });
@@ -221,6 +246,7 @@ async function start() {
   zone.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !e.isPrimary) return;
     zone.setPointerCapture(e.pointerId);
+    dragging = true;
     orbit.setDragging(!paused);
     x = e.clientX;
     y = e.clientY;
@@ -232,7 +258,7 @@ async function start() {
     y = e.clientY;
     requestFrame();
   });
-  zone.addEventListener('lostpointercapture', () => orbit.setDragging(false));
+  zone.addEventListener('lostpointercapture', () => { dragging = false; orbit.setDragging(false); });
 
   reducedQuery.addEventListener('change', () => window.location.reload());
   canvas.addEventListener('webglcontextlost', (e) => {

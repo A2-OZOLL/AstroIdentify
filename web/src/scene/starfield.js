@@ -31,7 +31,7 @@ uniform float uMaxTrail, uEnergy, uSpikeLen, uMaxApparent;
 
 out vec2 vDirection;
 out float vSize;
-out float vLen, vSigma, vAlpha, vKind, vSpike, vRadius, vStreak;
+out float vLen, vSigma, vAlpha, vKind, vSpike, vRadius, vStreak, vBloom;
 out vec3 vColor;
 
 ${GLSL_TO_CLIP}
@@ -93,7 +93,11 @@ void main() {
   // Light spread along a trail dims it (energyConservation 1 = physical).
   float alpha = brightness * mix(1.0, (2.0 * sigma) / (2.0 * sigma + len), uEnergy);
 
-  float radius = 3.2 * sigma;
+  // Open up the luminous wakes only on fast passes. Distant stars keep their
+  // pinpoints, and the ambient sky has no added light or change of colour.
+  float rush = smoothstep(2., 32., len / uPixelRatio);
+  vBloom = rush * smoothstep(.24, 1.6, brightness);
+  float radius = (3.2 + 6. * vBloom) * sigma;
   if (fg) radius = max(radius * 3.0, uSpikeLen);
   // Only the fast flight needs a sprite wider than the star's glow.
   vSize = 2.0 * radius + max(abs(d.x), abs(d.y));
@@ -101,13 +105,13 @@ void main() {
   vDirection = dir;
   vLen = len;
   vSigma = sigma;
-  vAlpha = min(alpha, uMaxApparent);
+  vAlpha = min(alpha * (1. + 1.45 * rush), uMaxApparent);
   vKind = fg ? 1.0 : 0.0;
   vRadius = radius;
   // Taper only applies once the trail is clearly longer than the star (no half-moon points).
   vStreak = smoothstep(0.0, 4.0 * sigma, len);
   vSpike = 1.0 / (1.0 + len / (2.0 * sigma));  // spikes and halo fade while streaking
-  vColor = aColor;
+  vColor = mix(aColor, aColor * aColor, .78 * rush);
   gl_Position = toClip(head - .5 * d, uViewport);
 }`;
 
@@ -115,7 +119,7 @@ const FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 vDirection;
 in float vSize;
-in float vLen, vSigma, vAlpha, vKind, vSpike, vRadius, vStreak;
+in float vLen, vSigma, vAlpha, vKind, vSpike, vRadius, vStreak, vBloom;
 in vec3 vColor;
 uniform float uTailBrightness, uTailWidth, uHalo, uSpikeLen, uSpikeStrength, uPixelRatio;
 out vec4 outColor;
@@ -125,12 +129,14 @@ void main() {
   vec2 vFromHead = offset - .5 * vLen * vDirection;
   vec2 vLocal = vec2(dot(offset, vDirection) + .5 * vLen,
                      dot(offset, vec2(-vDirection.y, vDirection.x)));
+  if (abs(vLocal.y) > vRadius) discard;
   float clamped = clamp(vLocal.x, 0.0, vLen);
   float t = vLen > 1e-3 ? clamped / vLen : 1.0;          // 0 at tail, 1 at head
   float sigma = vSigma * mix(mix(1.0, uTailWidth, vStreak), 1.0, t);
   vec2 dv = vec2(vLocal.x - clamped, vLocal.y);
   float core = exp(-dot(dv, dv) / (2.0 * sigma * sigma));
   float intensity = core * mix(mix(1.0, uTailBrightness, vStreak), 1.0, t * t);
+  intensity += vBloom * .19 * t * exp(-dot(dv,dv) / (14. * sigma * sigma));
 
   if (vKind > 0.5) {
     float r = length(vFromHead);

@@ -73,9 +73,9 @@ export const LANDING_CONFIG = {
        * heading, and the camera turns until it becomes the flight's focus of expansion.
        */
       exit: [
-        { at: 3.05, x: 0.72, y: 0.33, depth: 10 },
-        { at: 3.45, x: 0.84, y: 0.28, depth: 22 },
-        { at: 3.85, x: 0.84, y: 0.28, depth: 48 },
+        { at: 3.05, x: 0.7, y: 0.35, depth: 10 },
+        { at: 3.45, x: 0.78, y: 0.35, depth: 22 },
+        { at: 3.85, x: 0.78, y: 0.35, depth: 48 },
       ],
     },
 
@@ -148,8 +148,8 @@ export const LANDING_CONFIG = {
       /** Overall star brightness when they first appear, 0–1. */
       initialBrightness: 0.45,
     },
-    /** Galaxy and nebula fade in during the turn (relative to the turn start). */
-    deepSky: { fadeInOffsetSeconds: 0.2, fadeInSeconds: 1.6 },
+    /** Cross the dust as we accelerate. Reveal the destination around the start of braking. */
+    passage: { image: 'M42', arrivalLeadSeconds: .42, arrivalFadeSeconds: 1.08 },
 
     /**
      * Handoff into the flight. The camera is still until leadIn starts, then accelerates from
@@ -193,11 +193,11 @@ export const LANDING_CONFIG = {
      */
     ambientSpeed: 0.09,
     /** Time from the first frame to peak speed, s. Range 0.4–2. */
-    accelerationSeconds: 0.8,
+    accelerationSeconds: 1.05,
     /** Time spent at peak speed, s. Range 0–1.5. */
-    peakHoldSeconds: 0.4,
+    peakHoldSeconds: 1.22,
     /** Time from peak speed down to the ambient speed, s. Range 1.5–6. */
-    slowdownSeconds: 3.0,
+    slowdownSeconds: 3.25,
     /**
      * Easing names (see EASINGS in timeline.js): 'linear', 'sineInOut', 'cubicInOut',
      * 'quadOut', 'cubicOut', 'longTail'. Every easing here starts or ends with zero slope
@@ -210,7 +210,7 @@ export const LANDING_CONFIG = {
      */
     slowdownEasing: 'longTail',
     /** Only for 'longTail': how front-loaded the braking is. Range 1.5–4. Higher = longer glide. */
-    slowdownTailExponent: 2.6,
+    slowdownTailExponent: 2.15,
     /**
      * Brightness of the whole sky on the first frame, 0–1. It rises to 1 over
      * openingBrightnessSeconds. Keep it well above 0 so the first frame is never blank.
@@ -227,20 +227,20 @@ export const LANDING_CONFIG = {
      * to where it is now, so trails shorten back into points as the camera slows.
      * Range 0.02–0.1.
      */
-    exposureSeconds: 0.055,
+    exposureSeconds: 0.083,
     /** Longest trail, px (trails ease into this from 75% of it; never a hard stop). Range 80–400. */
-    maxLengthPx: 230,
+    maxLengthPx: 270,
     /** Also cap trails at this fraction of the viewport's shorter side. Range 0.1–0.4. */
-    maxLengthShortSideFraction: 0.26,
+    maxLengthShortSideFraction: 0.32,
     /**
      * How much a long trail dims because its light is spread out, 0–1.
      * 0 = trails as bright as points, 1 = physically conserved (long trails very faint).
      */
     energyConservation: 0.55,
     /** Brightness at a trail's tail relative to its head, 0–1. */
-    tailBrightness: 0.1,
+    tailBrightness: 0.18,
     /** Width at a trail's tail relative to its head, 0–1. */
-    tailWidth: 0.55,
+    tailWidth: 0.68,
   },
 
   /** Field stars: a homogeneous 3-D volume that the camera flies through. */
@@ -300,7 +300,8 @@ export const LANDING_CONFIG = {
     { id: 'M13', name: 'Hercules Cluster', constellation: 'Hercules', angle: 20, tilt: 0 },
   ],
   orbit: {
-    transitionSeconds: 1.3,
+    dwellSeconds: 9,
+    transitionSeconds: 1.8,
     arrivalSeconds: 2.1,
     spinPerSecond: 0.013, // radians
     radiusWidth: 0.41, // radius as a fraction of viewport width, capped by height
@@ -319,7 +320,7 @@ export const LANDING_CONFIG = {
     narrowMaxWidthPx: 600,
     wide: {
       /** Where the flight is heading: stars stream outward from this point. */
-      focusOfExpansion: { x: 0.62, y: 0.44 },
+      focusOfExpansion: { x: 0.53, y: 0.48 },
       center: { x: 0.72, y: 0.48 },
       /** depth in u (closer = faster parallax and longer final streak); brightness 0–3. */
       foregroundStars: [
@@ -330,7 +331,7 @@ export const LANDING_CONFIG = {
       ],
     },
     narrow: {
-      focusOfExpansion: { x: 0.56, y: 0.3 },
+      focusOfExpansion: { x: 0.5, y: 0.44 },
       center: { x: 0.5, y: 0.28 },
       foregroundStars: [
         { x: 0.14, y: 0.1, depth: 9, brightness: 2.0, color: [0.85, 0.9, 1.0] },
