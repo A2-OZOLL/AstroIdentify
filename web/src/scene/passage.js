@@ -18,7 +18,7 @@ const FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
 in vec3 vRay;
 uniform sampler2D uGas;
-uniform vec2 uSlope;
+uniform vec2 uSlope, uTarget;
 uniform float uProgress, uLight;
 out vec4 outColor;
 
@@ -49,11 +49,13 @@ void main() {
              + bank(ray, .64, vec2(.31,.66), vec2(.73,1.12), vec3(.38,.48,1.31))
              + bank(ray, .86, vec2(.64,.31), vec2(-.63,1.05), vec3(1.18,.52,.35));
 
-  // The departing comet leaves a brilliant point along its outbound heading.
-  float r = length(ray);
+  // Hand the comet's glint to the destination before its wireframe emerges.
+  vec2 beacon = ray - uTarget * smoothstep(.25, .56, uProgress);
+  float r = length(beacon);
   float spark = exp(-r * 565.) + .54 * exp(-r * 72.);
-  float flare = exp(-abs(ray.y) * 450. - abs(ray.x) * 13.);
-  light += vec3(.62,.76,1.) * (spark + .25 * flare + .21 * exp(-r * 7.));
+  float flare = exp(-abs(beacon.y) * 450. - abs(beacon.x) * 13.);
+  vec3 tint = mix(vec3(.62,.76,1.), vec3(1.,.82,.72), smoothstep(.39,.73,uProgress));
+  light += tint * (spark + .25 * flare + .21 * exp(-r * 7.));
   outColor = vec4(light * uLight, 1.);
 }`;
 
@@ -66,7 +68,7 @@ export function createPassage(gl, quad) {
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.bindVertexArray(null);
 
-  function draw(view, rotation, texture, progress, light) {
+  function draw(view, rotation, texture, target, light) {
     if (!texture || light <= 0) return;
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
@@ -74,7 +76,8 @@ export function createPassage(gl, quad) {
     gl.uniform2fv(u.uHalfTan, view.halfTan);
     gl.uniformMatrix3fv(u.uRotation, false, rotation);
     gl.uniform2fv(u.uSlope, view.slope);
-    gl.uniform1f(u.uProgress, progress);
+    gl.uniform2fv(u.uTarget, target.offset);
+    gl.uniform1f(u.uProgress, target.progress);
     gl.uniform1f(u.uLight, light);
     gl.bindVertexArray(vao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

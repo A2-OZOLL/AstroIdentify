@@ -20,7 +20,8 @@ Open <http://127.0.0.1:8765/>. Use the project virtual environment for the uploa
   Each object stays on view for nine seconds before the next transition. Pause motion stops the cycle.
   The arrow buttons switch between the Pinwheel Galaxy, Orion Nebula, and Hercules
   Cluster. With a gallery button focused, use Left and Right to change objects.
-- **Play intro** starts the comet flight. **Skip intro** or Escape returns to the gallery.
+- **Play intro** follows the comet through Orion dust to the currently selected object.
+  The flight takes about nine seconds. **Skip intro** or Escape returns to the gallery.
   **Analyze an image** opens the existing upload workspace.
 - **Pause motion** freezes the sky. Reduced motion starts with a still view, disables
   the intro, and changes objects immediately. Rendering stops while the hero is offscreen.
@@ -33,6 +34,8 @@ Open <http://127.0.0.1:8765/>. Use the project virtual environment for the uploa
 | Parameter | Effect |
 | --- | --- |
 | `?t=1.0` | Freeze the optional flight one second into the comet intro |
+| `?t=4.8` | Inspect the nebula and light trails at cruising speed |
+| `?t=6.1` | Inspect the handoff from the dust to the approaching wireframe |
 | `?nointro` | Hide Play intro and measure debug time from the start of the star flight |
 | `?reduced` | Simulate reduced motion |
 | `?hud` | Show the clock, speed, and flight phase |
@@ -58,6 +61,8 @@ The scene and flight settings live in [src/config.js](src/config.js).
 | How fast the camera catches up | `cometIntro.cameraFollow.delaySeconds`, `.stiffness`, `.dampingRatio` |
 | Shorter or longer intro | `cometIntro.handoff.flightStartsAtSeconds`, `cometIntro.logo.fadeStartSeconds` |
 | Turn the intro off | `cometIntro.enabled: false` |
+| Time at full speed | `flight.peakHoldSeconds` |
+| When the destination appears | `cometIntro.passage.arrivalLeadSeconds` before braking and `arrivalFadeSeconds` for the fade |
 | Slower flight | `flight.peakSpeed` down (e.g. 40), `flight.slowdownSeconds` up (e.g. 4.5) |
 | Shorter trails | `trails.exposureSeconds` down (e.g. 0.035), `trails.maxLengthPx` down |
 | Denser sky | `stars.visibleCount` up (e.g. 14000); phones use `quality.mobile.starCountScale` |
@@ -111,6 +116,7 @@ web/
   src/camera.js         camera offsets and turn for a moment and one exposure earlier; pointer spring
   src/math3.js          small 3-D rotation helpers
   src/scene/            WebGL rendering, projection, stars, deep-sky objects and comet
+  src/scene/passage.js  cloud layers and the light that leads into the destination
   src/scene/orbit.js    object selection, rotation and gallery transitions
   src/content/controls.js  gallery controls, example labels, opt-in audio
   src/content/reveal.js applies the timeline to the headline, tagline and action
@@ -123,6 +129,12 @@ web/
 A volume of stars wraps around the camera. Each point sprite covers the star's
 apparent motion over one exposure, so nearby stars streak during the flight and
 distant stars near the heading stay point-like.
+
+The flight samples the local Orion image at four depths. Each layer moves according
+to the camera's distance and orientation. The light in the clouds follows the
+comet and aligns with the approaching object's center as the clouds clear.
+The texture is shared with the gallery and loads during the opening wordmark.
+If it isn't ready when the camera turns, the flight continues through the star field.
 
 The deep-sky shader samples the photographs for color and stellar density.
 The viewing angles, depths, lighting, wireframe, and motion are artistic choices.

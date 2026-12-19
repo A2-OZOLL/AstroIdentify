@@ -239,7 +239,7 @@ export function createDeepSky(gl, config, quad, quality) {
     textures.set(index, texture);
   }
 
-  function draw(view, cam, distance, brightness, rotation, scene) {
+  function draw(view, target, brightness, rotation, scene) {
     if (brightness <= 0 || !textures.has(scene.index)) return;
     const { orbit, objects } = config;
     const spec = objects[scene.index];
@@ -248,16 +248,13 @@ export function createDeepSky(gl, config, quad, quality) {
       view.width * (narrow ? orbit.portraitWidth : orbit.radiusWidth),
       view.height * (narrow ? orbit.portraitHeight : orbit.radiusHeight),
     );
-    const depth = 105;
-    const [x, y] = view.lateralAt(view.toPx(view.layout.center), depth);
-    const z = cam.approach / distance * depth * 8;
     const eye = apply(rotation, [
-      x - view.slope[0] * z - cam.lateral[0],
-      y - view.slope[1] * z - cam.lateral[1],
-      depth - z,
+      view.slope[0] + target.offset[0],
+      view.slope[1] + target.offset[1],
+      1,
     ]);
     if (eye[2] <= 0) return;
-    const scale = depth / eye[2];
+    const scale = target.scale / eye[2];
     const deg = Math.PI / 180;
 
     const angle = turn(spec.angle * deg + scene.roll);

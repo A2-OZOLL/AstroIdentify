@@ -6,7 +6,7 @@
  *
  * Units used throughout:
  *   s      seconds
- *   u      world units (the star field is about 140 u deep; the camera covers ~100 u in flight)
+ *   u      world units (the star field is about 140 u deep)
  *   u/s    world units per second (camera speed)
  *   px     CSS pixels (multiplied by the device pixel ratio internally)
  *   view   fraction of the viewport: x 0 = left edge, 1 = right edge; y 0 = top, 1 = bottom

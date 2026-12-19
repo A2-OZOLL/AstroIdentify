@@ -6,7 +6,7 @@
 import { createIntroGeometry } from '../intro/geometry.js';
 import { apply, IDENTITY } from '../math3.js';
 import { createComet } from './comet.js';
-import { createView } from './composition.js';
+import { approachTarget, createView } from './composition.js';
 import { createDeepSky } from './deepsky.js';
 import { createQuad } from './gl.js';
 import { createPassage } from './passage.js';
@@ -95,13 +95,13 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
     const rotation = intro ? intro.rotationAt(cam.turn) : IDENTITY;
     const rotationPrev = intro ? intro.rotationAt(cam.turnPrev) : IDENTITY;
 
+    const target = approachTarget(view, cam, look.approachDistance);
     if (passage && look.passage > 0) {
-      const progress = 1 + cam.approach / look.approachDistance;
-      passage.draw(view, rotation, deepSky.texture(passageIndex), progress, look.passage);
+      passage.draw(view, rotation, deepSky.texture(passageIndex), target, look.passage);
     }
 
     const deepSkyLevel = look.brightness * (look.deepSky ?? 1);
-    deepSky.draw(view, cam, look.approachDistance, deepSkyLevel, rotation, look.scene);
+    deepSky.draw(view, target, deepSkyLevel, rotation, look.scene);
 
     const [sx, sy] = view.slope;
     const cams = {

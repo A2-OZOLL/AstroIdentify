@@ -6,6 +6,19 @@
  * world z is depth in front of the camera.
  */
 
+/** Keep the light in the dust and the arriving object on the same sightline.
+ * Offset is relative to the flight axis before the camera turn is applied.
+ */
+export function approachTarget(view, cam, approachDistance) {
+  const remaining = -cam.approach / approachDistance;
+  const scale = 1 / (1 + 8 * remaining);
+  const depth = 105;
+  const center = view.lateralAt(view.toPx(view.layout.center), depth);
+  const offset = center.map((position, i) =>
+    scale * ((position - cam.lateral[i]) / depth - view.slope[i]));
+  return { offset, scale, progress: 1 - remaining };
+}
+
 /**
  * @param {typeof import('../config.js').LANDING_CONFIG} config
  * @param {number} width  drawing-buffer width, device px

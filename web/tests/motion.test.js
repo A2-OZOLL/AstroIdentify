@@ -11,7 +11,7 @@ import { LANDING_CONFIG } from '../src/config.js';
 import { createIntroGeometry } from '../src/intro/geometry.js';
 import { createIntroTimeline } from '../src/intro/introTimeline.js';
 import { apply, IDENTITY } from '../src/math3.js';
-import { createView } from '../src/scene/composition.js';
+import { approachTarget, createView } from '../src/scene/composition.js';
 import { createOrbit } from '../src/scene/orbit.js';
 import { createTimeline, EASINGS } from '../src/timeline.js';
 
@@ -472,8 +472,49 @@ test('intro: comet recedes into the vanishing point and fades into the stars', (
   return `at handoff+0.8 s the comet is ${d.toFixed(1)} px from the vanishing point; camera turn ${(geo.turnAngle * 180 / Math.PI).toFixed(1)}°`;
 });
 
+test('intro: the dust leads to a single continuous reveal as the camera brakes', () => {
+  assert(intro.passageVisibility(turnStart) === 0, 'wordmark stays clear');
+  assert(intro.passageVisibility(H + peakTime) === 1, 'inside the dust at cruise speed');
+  assert(intro.deepSkyVisibility(H + peakTime) === 0, 'destination hidden during cruise');
+  const brake = H + slowdownStart;
+  assert(intro.deepSkyVisibility(brake) > 0 && intro.passageVisibility(brake) > 0, 'overlap at exit');
+  assert(intro.gridVisibility(brake) === 1, 'the approaching shape is visible');
+  let previous = 0;
+  for (let g = H + peakTime; g < H + flightEnd; g += 1 / 120) {
+    const amount = intro.deepSkyVisibility(g);
+    assert(amount >= previous && amount - previous < .02, 'destination must fade in smoothly');
+    assert(Math.abs(amount + intro.passageVisibility(g) - 1) < 1e-6, 'no gap or double exposure');
+    previous = amount;
+  }
+  assert(previous === 1 && intro.gridVisibility(H + flightEnd) === 0, 'clear photo on arrival');
+  const longer = { ...config, flight: { ...config.flight, peakHoldSeconds: config.flight.peakHoldSeconds + 1 } };
+  const later = createIntroTimeline(longer, createTimeline(longer, { leadIn: true }), { enabled: true });
+  assert(later.passageVisibility(brake) === 1, 'longer cruise delays the exit');
+  assert(Math.abs(later.deepSkyVisibility(brake + 1) - intro.deepSkyVisibility(brake)) < 1e-6,
+    'exit follows the start of braking');
+});
+
+test('intro: the target expands from the flight axis into the gallery on both layouts', () => {
+  for (const layout of [view, createView(config, 390, 844, 1)]) {
+    let scale = 0;
+    for (let t = 0; t < flightEnd; t += 1 / 60) {
+      const target = approachTarget(layout, iCamera.frameAt(t), iFlight.approachDistance);
+      assert(target.scale >= scale && target.scale <= 1, 'the destination must approach without reversing');
+      scale = target.scale;
+    }
+    const target = approachTarget(layout, { approach: 0, lateral: [0, 0] }, iFlight.approachDistance);
+    const expected = layout.toPx(layout.layout.center);
+    assert(target.scale === 1 && target.progress === 1, 'full size when settled');
+    for (const i of [0, 1]) {
+      const px = layout.center[i] + layout.focal * (layout.slope[i] + target.offset[i]);
+      assert(Math.abs(expected[i] - px) < .001, 'flight lands on the gallery center');
+    }
+  }
+});
+
 test('intro off restores the original opening', () => {
   const off = createIntroTimeline(config, timeline, { enabled: false });
+  assert(!off.passageVisibility(peakTime) && !off.gridVisibility(peakTime), 'no flight effects');
   assert(off.handoffAt === 0 && off.turnProgress(0) === 1 && off.starReveal(0) === 1, 'neutral intro');
   assert(timeline.speedAt(-0.05) === config.flight.openingSpeed, 'flight starts already moving');
   // The flight after the handoff is the same flight: same peak, hold, slowdown and end state.
