@@ -3,147 +3,176 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>AstroIdentify</title>
-    <meta
-      name="description"
-      content="AstroIdentify works out where a telescope image points and which catalogued galaxies, nebulae and clusters are in it."
-    />
-    <meta name="theme-color" content="#020308" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050814'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23eef2ff'/%3E%3Cpath d='M16 5v6M16 21v6M5 16h6M21 16h6' stroke='%23aab8ff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"
-    />
+    <title>AstroIdentify · Telescope image analysis</title>
+    <meta name="description" content="Identify the stars, galaxies, nebulae and clusters in a telescope image and download an annotated copy. No sky coordinates needed." />
+    <meta name="theme-color" content="#05060c" />
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/serif.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
-    <script>
-      // Before first paint: hide the hero text only if the opening will play. If the scene
-      // script never starts (blocked, failed), show everything after a short grace period.
-      (function () {
-        var root = document.documentElement;
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          root.classList.add('is-opening');
-        }
-        setTimeout(function () {
-          if (!window.__landing) {
-            root.classList.remove('is-opening');
-            root.dataset.layout = root.dataset.layout || 'wide';
-          }
-        }, 3000);
-      })();
-    </script>
-    <noscript>
-      <style>
-        .hero__content { visibility: visible !important; }
-      </style>
-    </noscript>
     <script type="module" src="src/main.js"></script>
   </head>
-  <body>
-    <canvas id="sky" class="sky" aria-hidden="true"></canvas>
-    <div class="quiet-zone" aria-hidden="true"></div>
-    <div class="vignette" aria-hidden="true"></div>
-    <!-- Comet-intro wordmark: painted with the page (no script needed), faded by the timeline.
-         Hidden from assistive tech because the hero <h1> carries the same name.
-         The lowercase i is wrapped so its dot can detach: the in-word i gets its dot clipped
-         off, and __tittle (a copy of the same glyph clipped to show only its dot) moves away.
-         The empty __baseline spans let the script measure the exact text baseline. -->
-    <div class="intro-mark" aria-hidden="true">
-      <span class="intro-mark__word">AstroIdent<span class="intro-mark__i">i</span>fy<span class="intro-mark__baseline"></span></span>
-      <!-- Inline style: hidden even if an older cached styles.css is in use. -->
-      <span class="intro-mark__tittle" style="position: fixed; left: 0; top: 0; visibility: hidden"><span>i</span><span class="intro-mark__baseline"></span></span>
-    </div>
-
+  <body class="landing">
     <main>
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero__content">
-          <h1 id="hero-title" class="hero__title" data-reveal="0">AstroIdentify</h1>
-          <p class="hero__tagline" data-reveal="1">Find out what’s in your telescope images.</p>
-          <div class="hero__actions" data-reveal="2">
-            <a class="hero__action hero__action--primary" href="analyze.html">Analyze an image</a>
-            <a class="hero__action" href="#how-it-works">
-              How it works
-              <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
-                <path d="M8 3v9M4 8.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"
-                  stroke-linecap="round" stroke-linejoin="round" />
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="scene" aria-hidden="true">
+          <img class="poster" src="assets/m101.webp" alt="" fetchpriority="high" />
+          <canvas id="sky"></canvas>
+          <div class="quiet-zone"></div>
+          <div class="vignette"></div>
+        </div>
+
+        <!-- The measured dot of the i becomes the comet in the optional flight. -->
+        <div class="intro-mark" aria-hidden="true" hidden>
+          <span class="intro-mark__word">AstroIdent<span class="intro-mark__i">i</span>fy<span class="intro-mark__baseline"></span></span>
+          <span class="intro-mark__tittle"><span>i</span><span class="intro-mark__baseline"></span></span>
+        </div>
+        <button class="skip" type="button" hidden>Skip intro
+          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M4 4l8 6-8 6z" fill="currentColor"/><path d="M15 4v12" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+
+        <header class="masthead" data-reveal="1">
+          <a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="40" height="40" />AstroIdentify</a>
+          <nav aria-label="Main">
+            <a href="#how-it-works">How it works</a>
+            <a class="repo" href="https://github.com/Adrit-3001/AstroIdentify" target="_blank" rel="noopener">
+              GitHub
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                <path d="M3 13 13 3M4 3h9v9" />
               </svg>
             </a>
+            <button class="sound" type="button" aria-label="Ambient sound" aria-pressed="false" hidden>
+              <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="sound__label">Sound off</span>
+            </button>
+          </nav>
+        </header>
+
+        <div class="hero__content">
+          <div class="eyebrow" data-reveal="2"><span></span>Deep sky identification</div>
+          <h1 id="hero-title" data-reveal="3">Decode the<br /><em>night sky.</em></h1>
+          <p class="hero__tagline" data-reveal="4">Identify stars, galaxies, and nebulae in your telescope images. No coordinates needed.</p>
+          <div class="hero__actions" data-reveal="5">
+            <a class="analyze" href="analyze.html">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                <path d="M12 15V3m-5 5 5-5 5 5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+              </svg>
+              Analyze an image
+            </a>
+            <button class="play-intro" type="button" hidden>
+              <span><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><path d="M4 2.8q0-1 1-.4l8 5q1 .6 0 1.2l-8 5q-1 .6-1-.4Z" fill="currentColor"/></svg></span>
+              Play intro
+            </button>
+          </div>
+        </div>
+
+        <div class="orbit-control" role="group" aria-label="Sky view. Drag or use the arrow keys to rotate." hidden></div>
+        <div class="target" data-reveal="6">
+          <svg class="leader" viewBox="0 0 104 104" aria-hidden="true">
+            <circle cx="9" cy="9" r="8" />
+            <circle cx="9" cy="9" r="3" fill="white" stroke="none" />
+            <path d="M15 15 84 84H104" />
+          </svg>
+          <div class="caption" aria-live="polite" aria-atomic="true">
+            <strong>Pinwheel Galaxy</strong>
+            <span>M101 · Ursa Major</span>
+          </div>
+        </div>
+
+        <div class="hero__foot" data-reveal="7">
+          <a href="#how-it-works" class="scroll-link">
+            <svg aria-hidden="true" viewBox="0 0 20 24" width="17" height="22"><path d="M10 2v19M3.5 15l6.5 6.5 6.5-6.5"/></svg>
+            Scroll to explore
+          </a>
+          <div class="controls" role="group" aria-label="Featured deep-sky objects" hidden>
+            <div class="position" aria-hidden="true">
+              <span class="current">01</span><span class="track"></span><span>03</span>
+            </div>
+            <button type="button" class="round previous" aria-label="Previous object">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21"><path d="M4 12h16M11 5l-7 7 7 7"/></svg>
+            </button>
+            <button type="button" class="round next" aria-label="Next object">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21"><path d="M20 12H4m9-7 7 7-7 7"/></svg>
+            </button>
+            <button type="button" class="pause" aria-label="Pause motion" title="Pause motion" hidden>
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
+                <path class="pause-icon" d="M6.5 4v12m7-12v12" stroke-width="2.5"/>
+                <path class="resume-icon" d="M5 3 17 10 5 17Z" fill="currentColor"/>
+              </svg>
+            </button>
           </div>
         </div>
       </section>
 
       <section id="how-it-works" class="how" aria-labelledby="how-title">
         <div class="how__inner">
-          <h2 id="how-title" class="how__title">How it works</h2>
-          <p class="how__lede">
-            AstroIdentify runs on your own computer, from this website or the command line.
-            Give it a telescope image, with no
-            coordinates or target name, and it works out where in the sky the image points,
-            which catalogued objects are in the frame, and how well the image supports each
-            identification.
-          </p>
-
-          <ol class="steps">
-            <li class="step">
-              <h3>Load the image</h3>
-              <p>
-                Reads JPEG, PNG or FITS files, keeps their metadata, and estimates the
-                background and noise.
-              </p>
-            </li>
-            <li class="step">
-              <h3>Detect the stars</h3>
-              <p>
-                Finds and measures point sources, with dedicated handling for saturated stars.
-              </p>
-            </li>
-            <li class="step">
-              <h3>Solve where it points</h3>
-              <p>
-                Blind plate solving with a local Astrometry.net: only the pattern of detected
-                stars is used, never a filename or target hint.
-              </p>
-            </li>
-            <li class="step">
-              <h3>Match Gaia DR3</h3>
-              <p>
-                Pairs detected stars with Gaia DR3 and refines the image’s sky coordinates.
-              </p>
-            </li>
-            <li class="step">
-              <h3>Identify objects</h3>
-              <p>
-                Lists the galaxies, nebulae and clusters that SIMBAD places in the frame, and
-                annotates them on the image.
-              </p>
-            </li>
-            <li class="step">
-              <h3>Grade the evidence</h3>
-              <p>
-                Gives each identification a rule-based support level, from strong to
-                catalogue-only. These are explicit rules, not probabilities.
-              </p>
-            </li>
-          </ol>
-
-          <div class="how__extra">
-            <p>
-              <strong>Inspect an object.</strong> Pick any identified object to get a
-              display-only stretched view of where it lies, with its catalogue position,
-              size when known, and nearby reference stars.
-            </p>
+          <div class="guide">
+            <div class="eyebrow"><span></span>Image analysis</div>
+            <h2 id="how-title">How it <em>works</em></h2>
+            <p>Start with a JPEG, PNG, or FITS file. AstroIdentify uses the pattern of stars to find the field of view, even if you don’t know the target’s name.</p>
+            <ol class="steps">
+              <li>
+                <details name="step" open>
+                  <summary>Find the stars</summary>
+                  <p>AstroIdentify estimates the background and noise, then measures each point of light. It handles saturated stars separately.</p>
+                </details>
+              </li>
+              <li>
+                <details name="step">
+                  <summary>Locate the field</summary>
+                  <p>A local installation of Astrometry.net matches the star pattern to the sky. Reference stars from Gaia DR3 refine the coordinates.</p>
+                </details>
+              </li>
+              <li>
+                <details name="step">
+                  <summary>Identify deep-sky objects</summary>
+                  <p>AstroIdentify checks SIMBAD for galaxies, nebulae, and clusters in the frame. Each match gets a rule-based support level from strong to catalogue-only.</p>
+                </details>
+              </li>
+              <li>
+                <details name="step">
+                  <summary>Inspect and download</summary>
+                  <p>Select a match to see its position, size when known, and nearby stars in a contrast-stretched view. Download a labeled copy while keeping the original intact.</p>
+                </details>
+              </li>
+            </ol>
+            <a class="analyze" href="analyze.html">Analyze an image
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+            </a>
           </div>
-
-          <div class="run">
-            <h3 class="run__title">Run it</h3>
-            <pre class="run__code"><code><span class="run__prompt">$</span> pip install -e .
-<span class="run__prompt">$</span> astroidentify serve          <span class="run__prompt"># this website, with uploads</span>
-<span class="run__prompt">$</span> astroidentify run my-image.toml   <span class="run__prompt"># or the command line</span></code></pre>
-            <p class="run__note">
-              Needs Python 3.11+, a local Astrometry.net installation with index files, and
-              network access (or a local cache) for the Gaia and SIMBAD queries. The project
-              README has the full details.
-            </p>
-          </div>
+          <figure class="example">
+            <div class="frame">
+              <img src="assets/m42.webp" alt="Hubble view of the Orion Nebula, with M43 above and to its left" width="1280" height="1280" loading="lazy" />
+              <span class="marker m42">M42</span>
+              <span class="marker m43">M43</span>
+              <span class="corners" aria-hidden="true"></span>
+            </div>
+            <figcaption>
+              Orion Nebula <span>·</span> Example
+              <button class="labels" type="button" aria-pressed="true" hidden>Labels</button>
+            </figcaption>
+          </figure>
         </div>
+
+        <details class="setup">
+          <summary>Run AstroIdentify locally</summary>
+          <div>
+            <p>Use Python 3.11 or later, a local Astrometry.net installation with index files, and network access or a local cache for Gaia and SIMBAD. See the <a href="https://github.com/Adrit-3001/AstroIdentify#readme">setup guide</a> for details.</p>
+            <pre><code>pip install -e .
+astroidentify serve
+<span># Or use the command line</span>
+astroidentify run my-image.toml</code></pre>
+          </div>
+        </details>
+        <footer>
+          <div class="credits">
+            <p>Hubble imagery adapted for the interactive sky under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The scenes use illustrative colors, depths, and motion.</p>
+            <p><a href="https://esahubble.org/images/heic0602a/">Pinwheel Galaxy</a> · European Space Agency &amp; NASA</p>
+            <p><a href="https://esahubble.org/images/heic0601a/">Orion Nebula</a> · NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team</p>
+            <p><a href="https://esahubble.org/images/opo0840a/">Hercules Cluster</a> · NASA, ESA, and the Hubble Heritage Team (STScI/AURA)</p>
+          </div>
+          <a href="#top" class="round" aria-label="Back to top"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a>
+        </footer>
       </section>
     </main>
   </body>

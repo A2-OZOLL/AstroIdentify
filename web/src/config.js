@@ -1,9 +1,8 @@
 /**
- * AstroIdentify landing page: every visual and motion setting lives here.
+ * AstroIdentify landing page scene and motion settings.
  *
- * Change values in this file to tune the page. Rendering, camera motion and page content read
- * these settings but never define their own. Units are given for every value; "range" is a
- * sensible tuning range, not a hard limit.
+ * The gallery uses objects, orbit, and composition. The optional comet flight uses
+ * cometIntro, flight, trails, and textReveal.
  *
  * Units used throughout:
  *   s      seconds
@@ -28,8 +27,7 @@ export const LANDING_CONFIG = {
    *         the word ─ flies off ─┐ camera follows (turn) ─ stars slide sideways ─ camera
    *         accelerates ──────────┘─▶ flight
    *
-   * All times are seconds since the first frame. enabled: false gives the original opening
-   * (flight from the first frame).
+   * Times are in seconds since playback began. Set enabled to false to hide Play intro.
    */
   cometIntro: {
     enabled: true,
@@ -49,7 +47,7 @@ export const LANDING_CONFIG = {
      */
     path: {
       /** When the dot detaches from the i, s. Before this the wordmark is untouched. */
-      detachAtSeconds: 0.2,
+      detachAtSeconds: 0.52,
       /** Comet distance during the loop, u. Sets its size; tail and glow are tuned at 6. */
       loopDepth: 6,
       /**
@@ -250,7 +248,7 @@ export const LANDING_CONFIG = {
     /** Seed for the field's random layout. Change it for a different, equally random sky. */
     seed: 20251122,
     /** Approximate stars visible in the settled desktop view. Range 3000–20000. */
-    visibleCount: 9000,
+    visibleCount: 3750,
     /** Closest depth, u. Stars fade out before reaching it. Range 0.5–3. */
     nearDepth: 1.0,
     /** Farthest depth, u. Stars fade in from it. Range 60–250. */
@@ -259,7 +257,7 @@ export const LANDING_CONFIG = {
     nearFadeDepth: 1.8,
     farFadeDepth: 40,
     /** Rendered star core size range, px (radius at 1 sigma, before trails). */
-    sizeRangePx: [0.55, 1.7],
+    sizeRangePx: [0.46, 1.13],
     /** Brightest any single star or streak can render (very close stars), 0.5–3. */
     maxApparentBrightness: 1.8,
     /**
@@ -267,7 +265,7 @@ export const LANDING_CONFIG = {
      * u uniform in (0, 1]. Smaller slope = more bright stars. Range 1.2–3.
      */
     brightnessSlope: 1.9,
-    minBrightness: 0.16,
+    minBrightness: 0.24,
     maxBrightness: 2.4,
     /**
      * Apparent brightness falls with depth as (referenceDepth / depth)^depthFalloff.
@@ -295,57 +293,20 @@ export const LANDING_CONFIG = {
     spikeStrength: 0.4,
   },
 
-  /** The main spiral galaxy (procedural; position and size live in `composition`). */
-  galaxy: {
-    seed: 7,
-    /** Depth for drift parallax, u. Beyond the star field, so it drifts less than any star. */
-    depth: 150,
-    /**
-     * How much bigger the galaxy is when settled than on the first frame (approach during the
-     * flight). 1 = it never changes size. Range 1–1.8.
-     */
-    growthDuringFlight: 1.3,
-    /** Tilt from face-on, degrees (0 = face-on, 80 = nearly edge-on). */
-    inclinationDegrees: 58,
-    /** Rotation on screen, degrees clockwise from horizontal. */
-    positionAngleDegrees: -24,
-    /** Spiral arms and how tightly they wind (pitch angle, degrees; range 10–30). */
-    armCount: 2,
-    armPitchDegrees: 24,
-    /** Overall brightness, 0–2. */
-    brightness: 1.0,
-    coreColor: [1.0, 0.86, 0.66],
-    armColor: [0.6, 0.74, 1.0],
-    starFormingColor: [1.0, 0.48, 0.62],
-    dustColor: [0.32, 0.22, 0.16],
-  },
-
-  /** The diffuse emission nebula behind the galaxy (procedural). */
-  nebula: {
-    seed: 3.7,
-    /** Depth for drift parallax, u. Farther than the galaxy. */
-    depth: 320,
-    /** Settled size / first-frame size. Range 1–1.4. */
-    growthDuringFlight: 1.12,
-    /** Overall brightness, 0–1. Keep it faint so it reads as diffuse. */
-    brightness: 0.45,
-    /** Emission colours (linear RGB): hydrogen-alpha red, oxygen teal, bright cores. */
-    hydrogenColor: [0.95, 0.3, 0.5],
-    oxygenColor: [0.25, 0.62, 0.8],
-    coreColor: [1.0, 0.82, 0.78],
-    /** Rotation on screen, degrees. */
-    rotationDegrees: 18,
-  },
-
-  /** Small, faint background galaxies scattered across the sky. */
-  distantGalaxies: {
-    seed: 11,
-    count: 7,
-    /** Diameter range, px. */
-    sizeRangePx: [16, 44],
-    brightness: 0.45,
-    depth: 260,
-    growthDuringFlight: 1.15,
+  /** Exhibition views. Tilt and rotation are artistic camera angles, in degrees. */
+  objects: [
+    { id: 'M101', name: 'Pinwheel Galaxy', constellation: 'Ursa Major', angle: -28, tilt: 58 },
+    { id: 'M42', name: 'Orion Nebula', constellation: 'Orion', angle: -12, tilt: 8 },
+    { id: 'M13', name: 'Hercules Cluster', constellation: 'Hercules', angle: 20, tilt: 0 },
+  ],
+  orbit: {
+    transitionSeconds: 1.3,
+    arrivalSeconds: 2.1,
+    spinPerSecond: 0.013, // radians
+    radiusWidth: 0.41, // radius as a fraction of viewport width, capped by height
+    radiusHeight: 0.68,
+    portraitWidth: 0.66,
+    portraitHeight: 0.39,
   },
 
   /**
@@ -354,32 +315,28 @@ export const LANDING_CONFIG = {
    * width / height is below narrowBelowAspectRatio (phones in portrait).
    */
   composition: {
-    narrowBelowAspectRatio: 0.9,
+    narrowBelowAspectRatio: 1,
+    narrowMaxWidthPx: 600,
     wide: {
       /** Where the flight is heading: stars stream outward from this point. */
       focusOfExpansion: { x: 0.62, y: 0.44 },
-      galaxy: { x: 0.72, y: 0.4, diameter: 0.56 },
-      nebula: { x: 0.68, y: 0.64, diameter: 1.25 },
+      center: { x: 0.72, y: 0.48 },
       /** depth in u (closer = faster parallax and longer final streak); brightness 0–3. */
       foregroundStars: [
-        { x: 0.9, y: 0.16, depth: 9, brightness: 2.4, color: [0.85, 0.9, 1.0] },
-        { x: 0.55, y: 0.13, depth: 14, brightness: 1.5, color: [1.0, 0.9, 0.76] },
-        { x: 0.94, y: 0.8, depth: 11, brightness: 1.8, color: [1.0, 0.95, 0.9] },
+        { x: 0.96, y: 0.38, depth: 9, brightness: 2.4, color: [0.85, 0.9, 1.0] },
+        { x: 0.49, y: 0.195, depth: 14, brightness: 1.5, color: [1.0, 0.9, 0.76] },
+        { x: 0.61, y: 0.81, depth: 11, brightness: 1.8, color: [1.0, 0.95, 0.9] },
         { x: 0.47, y: 0.86, depth: 16, brightness: 1.2, color: [0.8, 0.86, 1.0] },
       ],
-      /** Darker region behind the text (CSS gradient), `view` units. */
-      quietZone: { x: 0.27, y: 0.5, radiusX: 0.34, radiusY: 0.42 },
     },
     narrow: {
       focusOfExpansion: { x: 0.56, y: 0.3 },
-      galaxy: { x: 0.6, y: 0.27, diameter: 0.92 },
-      nebula: { x: 0.42, y: 0.4, diameter: 1.9 },
+      center: { x: 0.5, y: 0.28 },
       foregroundStars: [
         { x: 0.14, y: 0.1, depth: 9, brightness: 2.0, color: [0.85, 0.9, 1.0] },
         { x: 0.9, y: 0.5, depth: 12, brightness: 1.6, color: [1.0, 0.92, 0.8] },
         { x: 0.82, y: 0.93, depth: 15, brightness: 1.2, color: [0.85, 0.88, 1.0] },
       ],
-      quietZone: { x: 0.5, y: 0.72, radiusX: 0.75, radiusY: 0.3 },
     },
   },
 
@@ -423,13 +380,13 @@ export const LANDING_CONFIG = {
      */
     startAtSlowdownProgress: 0.5,
     /** Fade-in duration of each element, s. Range 0.6–2.5. */
-    durationSeconds: 1.5,
+    durationSeconds: 0.95,
     /** Delay between headline, tagline and action, s. */
-    staggerSeconds: 0.28,
+    staggerSeconds: 0.09,
     /** Upward settle distance while fading in, px. 0 = fade only. */
     riseDistancePx: 10,
     /** Opacity of the dark region behind the text once settled, 0–1. */
-    quietZoneOpacity: 0.62,
+    quietZoneOpacity: 0.82,
   },
 
   /** Camera lens. */
@@ -439,12 +396,12 @@ export const LANDING_CONFIG = {
   },
 
   /** Sky background colour (linear RGB 0–1). */
-  background: { color: [0.006, 0.008, 0.02] },
+  background: { color: [0.016, 0.019, 0.043] },
 
   /** Rendering quality. `mobile` applies when the viewport's shorter side is below maxWidthPx. */
   quality: {
-    desktop: { starCountScale: 1.0, maxPixelRatio: 2.0, textureSize: 1024 },
-    mobile: { maxWidthPx: 760, starCountScale: 0.45, maxPixelRatio: 1.75, textureSize: 512 },
+    desktop: { starCountScale: 1.0, maxPixelRatio: 1.75, particles: 56000 },
+    mobile: { maxWidthPx: 760, starCountScale: 0.45, maxPixelRatio: 1.5, particles: 25000 },
   },
 
   /** prefers-reduced-motion: open on the settled sky with the text visible. */

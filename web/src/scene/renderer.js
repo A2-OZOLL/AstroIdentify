@@ -14,7 +14,7 @@ import { createStarfield } from './starfield.js';
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {typeof import('../config.js').LANDING_CONFIG} config
- * @param {{starCountScale: number, maxPixelRatio: number, textureSize: number}} quality
+ * @param {{starCountScale: number, maxPixelRatio: number, particles: number}} quality
  * @param {{introEnabled: boolean}} options
  */
 export function createRenderer(canvas, config, quality, { introEnabled }) {
@@ -29,7 +29,7 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
   if (!gl) throw new Error('WebGL2 is not available');
 
   const quad = createQuad(gl);
-  const starfield = createStarfield(gl, config, quad, quality);
+  const starfield = createStarfield(gl, config, quality);
   const deepSky = createDeepSky(gl, config, quad, quality);
   const comet = introEnabled ? createComet(gl, config, quad) : null;
   let view = null;
@@ -47,7 +47,7 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
     view = createView(config, width, height, pixelRatio);
     intro = introEnabled ? createIntroGeometry(config, view, anchor ?? undefined) : null;
     starfield.prepare(view, intro?.tanRange);
-    deepSky.prepare(view);
+
     return view;
   }
 
@@ -91,10 +91,8 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
     const rotation = intro ? intro.rotationAt(cam.turn) : IDENTITY;
     const rotationPrev = intro ? intro.rotationAt(cam.turnPrev) : IDENTITY;
 
-    // Drawn even while invisible during the intro hold, so the GPU pipeline is warm before the
-    // turn and nothing hitches when the sky fades in.
     const deepSkyLevel = look.brightness * (look.deepSky ?? 1);
-    deepSky.draw(view, cam.approach, cam.lateral, look.approachDistance, deepSkyLevel, rotation);
+    deepSky.draw(view, cam, look.approachDistance, deepSkyLevel, rotation, look.scene);
 
     const [sx, sy] = view.slope;
     const cams = {
@@ -127,6 +125,7 @@ export function createRenderer(canvas, config, quality, { introEnabled }) {
 
   return {
     gl,
+    loadTexture: deepSky.loadTexture,
     resize,
     setIntroAnchor,
     cometScreenPosition,

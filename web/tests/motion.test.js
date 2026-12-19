@@ -12,6 +12,7 @@ import { createIntroGeometry } from '../src/intro/geometry.js';
 import { createIntroTimeline } from '../src/intro/introTimeline.js';
 import { apply, IDENTITY } from '../src/math3.js';
 import { createView } from '../src/scene/composition.js';
+import { createOrbit } from '../src/scene/orbit.js';
 import { createTimeline, EASINGS } from '../src/timeline.js';
 
 const results = [];
@@ -497,6 +498,55 @@ test('intro: frame-rate independent at 60 and 120 Hz', () => {
   );
   assert(diff < 1e-6, `differ by ${diff}`);
   return `max difference ${diff.toExponential(1)}`;
+});
+
+test('gallery: the object changes behind the grid and returns to full size', () => {
+  const orbit = createOrbit(config.orbit);
+  const duration = config.orbit.transitionSeconds;
+  orbit.step(config.orbit.arrivalSeconds);
+  orbit.select(1, false);
+  orbit.step(duration * .49);
+  const before = orbit.frame(false, 0);
+  orbit.step(duration * .02);
+  const after = orbit.frame(false, 0);
+  assert(before.index === 0 && after.index === 1, 'swap at midpoint');
+  assert(before.wire > .99 && after.wire > .99, 'the grid covers the swap');
+  assert(Math.abs(before.zoom - after.zoom) < 1e-6, 'continuous zoom');
+  orbit.step(duration * .5);
+  const end = orbit.frame(false, 0);
+  assert(!orbit.moving && end.wire === 0 && end.zoom === 1, 'fully revealed');
+});
+
+test('gallery: rapid selection keeps the same zoom and honors the last choice', () => {
+  const orbit = createOrbit(config.orbit);
+  orbit.select(1, false);
+  orbit.step(config.orbit.transitionSeconds * .68);
+  const before = orbit.frame(false, 0);
+  orbit.select(2, false);
+  const after = orbit.frame(false, 0);
+  assert(Math.abs(before.zoom - after.zoom) < 1e-6, 'no zoom jump');
+  orbit.step(config.orbit.transitionSeconds);
+  assert(orbit.index === 2 && !orbit.moving, 'last choice wins');
+});
+
+test('gallery: still mode supports rotation and switches without an animated transition', () => {
+  const orbit = createOrbit(config.orbit);
+  orbit.select(2, true);
+  const still = orbit.frame(true, 0);
+  assert(still.index === 2 && still.zoom === 1 && still.wire === 0, 'instant selection');
+  orbit.drag(.2, 3);
+  const dragged = orbit.frame(true, 0);
+  assert(dragged.spin !== still.spin && dragged.tilt < .5, 'controlled rotation with limited tilt');
+  orbit.select(0, false);
+  orbit.settle();
+  assert(orbit.index === 0 && !orbit.moving, 'pausing completes the current change');
+});
+
+test('gallery: portrait and landscape use the corresponding sky composition at high DPI', () => {
+  const phone = createView(config, 780, 1688, 2);
+  const desktop = createView(config, 2880, 1800, 2);
+  assert(phone.layoutName === 'narrow' && desktop.layoutName === 'wide', 'layout selection');
+  assert(phone.layout.center.y < .35 && desktop.layout.center.x > .65, 'sky clear of main copy');
 });
 
 const failed = results.filter((r) => !r.ok);

@@ -37,7 +37,7 @@ export function createReveal(elements, quietZone, timeline, config) {
       el.style.transform = '';
     }
     quietZone.style.opacity = String(quietOpacity);
-    document.documentElement.classList.remove('is-opening');
+    quietZone.closest('.hero').classList.remove('is-opening');
   }
 
   return { update, finish, get done() { return done; } };

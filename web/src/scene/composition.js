@@ -14,7 +14,9 @@
  */
 export function createView(config, width, height, pixelRatio) {
   const aspect = width / height;
-  const layoutName = aspect < config.composition.narrowBelowAspectRatio ? 'narrow' : 'wide';
+  const { narrowBelowAspectRatio, narrowMaxWidthPx } = config.composition;
+  const layoutName = aspect <= narrowBelowAspectRatio || width / pixelRatio <= narrowMaxWidthPx
+    ? 'narrow' : 'wide';
   const layout = config.composition[layoutName];
   const shortSide = Math.min(width, height);
   const halfFov = ((config.camera.fovShortSideDegrees * Math.PI) / 180) / 2;

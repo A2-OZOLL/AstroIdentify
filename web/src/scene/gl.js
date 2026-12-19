@@ -46,28 +46,3 @@ export const GLSL_TO_CLIP = /* glsl */ `
 vec4 toClip(vec2 px, vec2 viewport) {
   return vec4(px.x / viewport.x * 2.0 - 1.0, 1.0 - px.y / viewport.y * 2.0, 0.0, 1.0);
 }`;
-
-/** Shared GLSL: value noise and fbm, used by the procedural deep-sky textures. */
-export const GLSL_NOISE = /* glsl */ `
-uniform float uSeed;
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21) + uSeed * 0.137);
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
-}
-float fbm(vec2 p) {
-  float s = 0.0, a = 0.5;
-  mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
-  for (int i = 0; i < 6; i++) {
-    s += a * noise(p);
-    p = rot * p * 2.03 + vec2(17.1, 9.2);
-    a *= 0.5;
-  }
-  return s;
-}`;

@@ -1,5 +1,5 @@
 /**
- * Field stars and composed foreground stars, drawn as instanced trail quads.
+ * Field stars and composed foreground stars, drawn as point sprites enclosing the exposure.
  *
  * Field stars fill a box that wraps in all three axes around the camera. The volume is
  * homogeneous, so the sky looks statistically the same at every moment of the flight: the
@@ -14,7 +14,6 @@ const BOX_MARGIN = 1.18; // lateral box size beyond the visible frustum at the f
 
 const VERTEX = /* glsl */ `#version 300 es
 precision highp float;
-layout(location = 0) in vec2 aCorner;
 layout(location = 1) in vec3 aStar;   // lateral x, y and settled depth (relative to settled camera)
 layout(location = 2) in vec3 aLook;   // intrinsic brightness, size jitter, kind (0 field, 1 foreground)
 layout(location = 3) in vec3 aColor;
@@ -30,8 +29,8 @@ uniform float uRefDepth, uFalloff, uGlobal;
 uniform vec2 uSizeRange;
 uniform float uMaxTrail, uEnergy, uSpikeLen, uMaxApparent;
 
-out vec2 vLocal;      // position along / across the trail, device px (0 = tail)
-out vec2 vFromHead;   // screen offset from the star's current position, device px
+out vec2 vDirection;
+out float vSize;
 out float vLen, vSigma, vAlpha, vKind, vSpike, vRadius, vStreak;
 out vec3 vColor;
 
@@ -63,6 +62,7 @@ void main() {
   vec3 eye = uRot * rel;
   vec3 eyePrev = uRotPrev * relPrev;
   if (eye.z < uNear * 0.5 || brightness < 0.003) {
+    gl_PointSize = 1.;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside clip space: culled
     return;
   }
@@ -81,7 +81,6 @@ void main() {
     len = soft;
   }
   vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0);
-  tail = head - d;
 
   // Brighter stars render larger, like a real exposure; keep at least ~0.5 px so motion
   // never aliases, conserving flux for stars that would be smaller.
@@ -96,12 +95,10 @@ void main() {
 
   float radius = 3.2 * sigma;
   if (fg) radius = max(radius * 3.0, uSpikeLen);
-  float along = mix(-radius, len + radius, aCorner.x * 0.5 + 0.5);
-  float across = aCorner.y * radius;
-  vec2 pos = tail + dir * along + vec2(-dir.y, dir.x) * across;
-
-  vLocal = vec2(along, across);
-  vFromHead = pos - head;
+  // Only the fast flight needs a sprite wider than the star's glow.
+  vSize = 2.0 * radius + max(abs(d.x), abs(d.y));
+  gl_PointSize = vSize;
+  vDirection = dir;
   vLen = len;
   vSigma = sigma;
   vAlpha = min(alpha, uMaxApparent);
@@ -111,18 +108,23 @@ void main() {
   vStreak = smoothstep(0.0, 4.0 * sigma, len);
   vSpike = 1.0 / (1.0 + len / (2.0 * sigma));  // spikes and halo fade while streaking
   vColor = aColor;
-  gl_Position = toClip(pos, uViewport);
+  gl_Position = toClip(head - .5 * d, uViewport);
 }`;
 
 const FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
-in vec2 vLocal, vFromHead;
+in vec2 vDirection;
+in float vSize;
 in float vLen, vSigma, vAlpha, vKind, vSpike, vRadius, vStreak;
 in vec3 vColor;
 uniform float uTailBrightness, uTailWidth, uHalo, uSpikeLen, uSpikeStrength, uPixelRatio;
 out vec4 outColor;
 
 void main() {
+  vec2 offset = (gl_PointCoord - .5) * vSize;
+  vec2 vFromHead = offset - .5 * vLen * vDirection;
+  vec2 vLocal = vec2(dot(offset, vDirection) + .5 * vLen,
+                     dot(offset, vec2(-vDirection.y, vDirection.x)));
   float clamped = clamp(vLocal.x, 0.0, vLen);
   float t = vLen > 1e-3 ? clamped / vLen : 1.0;          // 0 at tail, 1 at head
   float sigma = vSigma * mix(mix(1.0, uTailWidth, vStreak), 1.0, t);
@@ -132,7 +134,7 @@ void main() {
 
   if (vKind > 0.5) {
     float r = length(vFromHead);
-    // Window to exactly zero before the quad edge so the glow never shows a square.
+    // Window to exactly zero before the sprite edge so the glow never shows a square.
     float window = 1.0 - smoothstep(0.45 * vRadius, 0.95 * vRadius, r);
     float halo = exp(-r / (vSigma * 3.5)) * uHalo * vSpike * window;
     float w = 0.55 * uPixelRatio;
@@ -147,21 +149,17 @@ void main() {
  * @param {WebGL2RenderingContext} gl
  * @param {typeof import('../config.js').LANDING_CONFIG} config
  */
-export function createStarfield(gl, config, quad, { starCountScale }) {
+export function createStarfield(gl, config, { starCountScale }) {
   const { program, uniforms } = createProgram(gl, VERTEX, FRAGMENT, 'starfield');
   const instanceBuffer = gl.createBuffer();
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, instanceBuffer);
   const stride = FLOATS_PER_STAR * 4;
   [3, 3, 3].forEach((size, i) => {
     const loc = i + 1;
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, i * 3 * 4);
-    gl.vertexAttribDivisor(loc, 1);
   });
   gl.bindVertexArray(null);
 
@@ -243,6 +241,7 @@ export function createStarfield(gl, config, quad, { starCountScale }) {
    * @param {{rotation: number[], rotationPrev: number[], revealCut: number}} look
    */
   function draw(view, cams, globalBrightness, look) {
+    if (globalBrightness <= 0) return;
     const pr = view.pixelRatio;
     const t = config.trails;
     const fg = config.foregroundStars;
@@ -280,7 +279,7 @@ export function createStarfield(gl, config, quad, { starCountScale }) {
     gl.uniform1f(uniforms.uSpikeLen, fg.spikeLengthPx * pr);
     gl.uniform1f(uniforms.uSpikeStrength, fg.spikeStrength);
     gl.bindVertexArray(vao);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, instanceCount);
+    gl.drawArrays(gl.POINTS, 0, instanceCount);
     gl.bindVertexArray(null);
   }
 

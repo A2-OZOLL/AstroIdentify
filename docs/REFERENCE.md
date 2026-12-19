@@ -1276,8 +1276,10 @@ ASTROIDENTIFY_LIVE_SIMBAD=1 pytest tests/objects/test_live_simbad.py
 ```
 
 **Landing page.** `web/` holds a static landing page (no build step). Run
-`python3 web/serve.py` and open <http://127.0.0.1:8765/>. Its settings live in
-`web/src/config.js`; see `web/README.md`.
+`python3 web/serve.py` and open <http://127.0.0.1:8765/>. The interactive sky uses
+local Hubble images and illustrative motion. Select **Play intro** for the optional
+comet flight or **Analyze an image** to go straight to the upload workspace.
+See [web/README.md](../web/README.md) for controls, credits, and tuning.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
 

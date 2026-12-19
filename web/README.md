@@ -1,7 +1,8 @@
 # AstroIdentify landing page
 
-A static page: plain HTML/CSS and JavaScript ES modules rendering the sky with WebGL2.
-No build step and no dependencies.
+The landing page uses plain HTML, CSS, and JavaScript modules. There is no build step.
+The sky uses WebGL2, with local images as a fallback. All fonts, photographs, and
+scripts are served locally.
 
 ## Run
 
@@ -11,41 +12,43 @@ ES modules don't load from `file://`, so serve the folder:
 python3 web/serve.py
 ```
 
-Then open <http://127.0.0.1:8765/>. Reload to replay the opening.
+Open <http://127.0.0.1:8765/>. Use the project virtual environment for the upload API.
 
-Debug URL parameters (for tuning):
+## Explore the sky
+
+- Drag the object or focus the sky with Tab and use the arrow keys to rotate it.
+  The arrow buttons switch between the Pinwheel Galaxy, Orion Nebula, and Hercules
+  Cluster. With a gallery button focused, use Left and Right to change objects.
+- **Play intro** starts the comet flight. **Skip intro** or Escape returns to the gallery.
+  **Analyze an image** opens the existing upload workspace.
+- **Pause motion** freezes the sky. Reduced motion starts with a still view, disables
+  the intro, and changes objects immediately. Rendering stops while the hero is offscreen.
+- **Sound off** toggles a synthesized ambient chord. Audio starts only on request.
+- The **Labels** switch under **How it works** shows or hides two example annotations.
+  They illustrate the interface. They are independent of the analysis pipeline.
+
+## Debug and test
 
 | Parameter | Effect |
 | --- | --- |
-| `?t=1.0` | freeze the clock at 1.0 s since the page opened (comet intro included) |
-| `?nointro` | skip the comet intro for this load (the original flight-first opening) |
-| `?reduced` | behave as if `prefers-reduced-motion` were set |
-| `?hud` | show time, speed and phase in the corner |
+| `?t=1.0` | Freeze the optional flight one second into the comet intro |
+| `?nointro` | Hide Play intro and measure debug time from the start of the star flight |
+| `?reduced` | Simulate reduced motion |
+| `?hud` | Show the clock, speed, and flight phase |
 
-Motion tests run in the browser at <http://127.0.0.1:8765/tests/> (the page title becomes
-`PASS` or `FAIL`). They check:
-
-- **The flight:** speed-curve continuity, frame-rate independence (60 Hz, 120 Hz and jittery
-  144 Hz), trail lengths on the first frame, at peak and when settled, the final-second
-  deceleration, and the text reveal schedule.
-- **The comet intro:**
-  - the camera stays still while the dot detaches and loops;
-  - the comet starts exactly on the i's dot, from rest, and ignites while moving;
-  - it loops once around the word without touching the letters, then accelerates away
-    before the camera turns;
-  - the launch into the flight is one continuous acceleration;
-  - star motion goes from a sideways sweep to radial flow without a cut;
-  - trail lengths have no jumps;
-  - the wordmark is gone before the heading;
-  - the comet ends at the vanishing point.
+Run the [browser tests](http://127.0.0.1:8765/tests/) to check the gallery transition,
+rapid selections, still mode, layout, camera timing, star trails, wordmark, and comet
+trajectory. The page title becomes `PASS` or `FAIL`.
 
 ## Tuning
 
-Every visual and motion setting is in [`src/config.js`](src/config.js), grouped by purpose
-with units and ranges. Start with these:
+The scene and flight settings live in [src/config.js](src/config.js).
 
 | Goal | Change |
 | --- | --- |
+| Initial viewing angles | `objects` |
+| Scene transitions and spin | `orbit.transitionSeconds`, `orbit.spinPerSecond` |
+| Particle count | `quality.desktop.particles` and `quality.mobile.particles` |
 | When the dot leaves the i | `cometIntro.path.detachAtSeconds` |
 | Shape and speed of the loop | `cometIntro.path.loop`: keys `{ at, x, y }` in word units |
 | Where it flies off to | `cometIntro.path.exit`: keys `{ at, x, y, depth }` in screen fractions |
@@ -58,7 +61,7 @@ with units and ranges. Start with these:
 | Shorter trails | `trails.exposureSeconds` down (e.g. 0.035), `trails.maxLengthPx` down |
 | Denser sky | `stars.visibleCount` up (e.g. 14000); phones use `quality.mobile.starCountScale` |
 
-One clock drives everything:
+The optional intro and flight share one clock.
 - **The comet intro** (`src/intro/introTimeline.js`) runs on seconds since the first frame.
 - **The flight** (`src/timeline.js`) runs on that time minus
   `cometIntro.handoff.flightStartsAtSeconds`.
@@ -98,27 +101,38 @@ Keys far apart in space but close in time make the comet fast.
 web/
   index.html            page content (accessible HTML above the canvas)
   styles.css            page layout and typography
-  src/config.js         all visual and motion settings
+  assets/               locally hosted WebP images, brand mark, fonts and licenses
+  src/config.js         scene and motion settings
   src/timeline.js       flight: speed curve -> distance, phases, reveal schedule (pure functions of t)
   src/intro/            comet intro: its timeline (logo, ignition, glow, camera follow, stars),
                         its view geometry (comet spline, starting camera orientation) and the
                         wordmark's detaching dot (wordmark.js)
   src/camera.js         camera offsets and turn for a moment and one exposure earlier; pointer spring
   src/math3.js          small 3-D rotation helpers
-  src/scene/            WebGL: composition/lens, star trails, galaxy and nebula, comet, renderer
+  src/scene/            WebGL rendering, projection, stars, deep-sky objects and comet
+  src/scene/orbit.js    object selection, rotation and gallery transitions
+  src/content/controls.js  gallery controls, example labels, opt-in audio
   src/content/reveal.js applies the timeline to the headline, tagline and action
   src/main.js           clock, wiring, reduced motion, resize, debug parameters
   tests/                browser-run motion tests
 ```
 
-How the motion works:
-- **Star field.** The stars are a homogeneous 3-D volume that wraps around the camera, so
-  the first frame, the peak and the settled view are one continuous sky.
-- **Trails.** Each trail is the segment between a star's projected position one exposure
-  ago and now. Trail length therefore follows the star's real apparent motion: close stars
-  streak, and distant stars near the heading stay points. Trails are capped in length.
-- **Galaxy and nebula.** They are generated once on the GPU and approach by a set growth
-  factor. Their approach eases to an exact stop, while the field stars ease into a very
-  slow forward drift. A lateral sway fades in across the flight's end.
+## Rendering and credits
 
-Without WebGL2 the page still shows all text on a dark background.
+A volume of stars wraps around the camera. Each point sprite covers the star's
+apparent motion over one exposure, so nearby stars streak during the flight and
+distant stars near the heading stay point-like.
+
+The deep-sky shader samples the photographs for color and stellar density.
+The viewing angles, depths, lighting, wireframe, and motion are artistic choices.
+All three images are local WebP conversions of [ESA/Hubble material](https://esahubble.org/copyright/)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+- [Pinwheel Galaxy](https://esahubble.org/images/heic0602a/) — European Space Agency & NASA
+- [Orion Nebula](https://esahubble.org/images/heic0601a/) — NASA, ESA, M. Robberto (Space
+  Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team
+- [Hercules Cluster](https://esahubble.org/images/opo0840a/) — NASA, ESA, and the Hubble
+  Heritage Team (STScI/AURA)
+
+The Inter and Instrument Serif Latin subsets come from Fontsource. The SIL Open
+Font License files are in [assets](assets/).
